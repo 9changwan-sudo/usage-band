@@ -4,6 +4,10 @@
 
 Claude와 Gemini(Antigravity CLI, `agy`)의 사용량을 Claude Code 입력창 위에 2줄로 보여주는 모드입니다.
 
+![입력창 위의 2줄: Claude와 Gemini의 5시간·일주일 한도와 컨텍스트](assets/screenshot.png)
+
+터미널에서는 이렇게 보입니다.
+
 ```
 CL  5h ■□□□□ 23% · 2h   7d ■■□□□ 46% · 2d   Ctx □□□□□ 9% · 93K/1M
 GM  5h □□□□□ 1% · 5h    7d ■■■■□ 84% · 13h  Ctx ■□□□□ 12% · 125K/1M

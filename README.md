@@ -5,6 +5,10 @@
 A Claude Code mod that shows how much of your Claude and Gemini (Antigravity CLI, `agy`)
 limits is used, in two rows above the prompt.
 
+![Two rows above the prompt: 5-hour and weekly limits and context, for Claude and Gemini](assets/screenshot.png)
+
+In a terminal:
+
 ```
 CL  5h ■□□□□ 23% · 2h   7d ■■□□□ 46% · 2d   Ctx □□□□□ 9% · 93K/1M
 GM  5h □□□□□ 1% · 5h    7d ■■■■□ 84% · 13h  Ctx ■□□□□ 12% · 125K/1M
