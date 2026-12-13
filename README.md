@@ -1,0 +1,70 @@
+# usage-band
+
+[한국어](README.ko.md)
+
+A Claude Code mod that shows how much of your Claude and Gemini (Antigravity CLI, `agy`)
+limits is used, in two rows above the prompt.
+
+```
+CL  5h ■□□□□ 23% · 2h   7d ■■□□□ 46% · 2d   Ctx □□□□□ 9% · 93K/1M
+GM  5h □□□□□ 1% · 5h    7d ■■■■□ 84% · 13h  Ctx ■□□□□ 12% · 125K/1M
+```
+
+- `5h` / `7d`: share of the 5-hour and weekly limit used, and the time until it resets
+- `Ctx`: context in use. `CL` is this session; `GM` is your newest Antigravity conversation
+- At 80% a figure turns to the warning color, and a toast says so once per limit window
+- `12m old`: the last Gemini check failed, and these are the numbers from 12 minutes ago
+- A narrow prompt drops the details first, then the bars. The desktop app draws smooth bars
+
+Without `agy` installed, only the Claude row is shown.
+
+## Install
+
+In a terminal session of Claude Code:
+
+```
+/plugin install usage-band --marketplace 9changwan-sudo/usage-band
+```
+
+From a shell:
+
+```
+claude plugin install usage-band --marketplace 9changwan-sudo/usage-band
+```
+
+In the desktop app: + next to the prompt box > Plugins > Add marketplace, enter
+`9changwan-sudo/usage-band`, then Add plugin.
+
+## Use
+
+The rows update by themselves: Claude's with each response, Gemini's every 5 minutes.
+`/usage-refresh` updates both now. Open sessions share one Gemini check.
+
+## Setting (optional)
+
+`geminiContextWindow`: the size in tokens that `GM` `Ctx` is measured against (default 1048576).
+It is in Claude Code's `/config`.
+
+## What it reads and runs
+
+- Runs `agy -p /usage`, Antigravity's own usage report. It calls no model and uses no quota.
+- Reads the last 1 MiB of your newest Antigravity transcript under
+  `~/.gemini/antigravity-cli/brain`, and keeps only its token count.
+- Keeps the last Gemini report (percentages and times) in Claude Code's storage for mods.
+- The mod itself sends nothing anywhere.
+
+## Limits
+
+- Used on Windows. The macOS and Linux paths are covered by tests only.
+- `agy` does not report its context window, so `GM` `Ctx` is only as right as the setting above.
+- Not made or endorsed by Anthropic or Google.
+
+## Test
+
+```
+claude plugin test .
+```
+
+## License
+
+[MIT](LICENSE)

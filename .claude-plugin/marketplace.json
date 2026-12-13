@@ -1,0 +1,6 @@
+{
+  "name": "usage-band",
+  "description": "AI usage limits above the Claude Code prompt",
+  "owner": { "name": "9changwan-sudo" },
+  "plugins": [{ "name": "usage-band", "source": "./", "description": "Claude and Gemini usage limits and context above the prompt" }]
+}

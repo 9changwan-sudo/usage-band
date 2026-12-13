@@ -1,0 +1,69 @@
+# usage-band
+
+[English](README.md)
+
+Claude와 Gemini(Antigravity CLI, `agy`)의 사용량을 Claude Code 입력창 위에 2줄로 보여주는 모드입니다.
+
+```
+CL  5h ■□□□□ 23% · 2h   7d ■■□□□ 46% · 2d   Ctx □□□□□ 9% · 93K/1M
+GM  5h □□□□□ 1% · 5h    7d ■■■■□ 84% · 13h  Ctx ■□□□□ 12% · 125K/1M
+```
+
+- `5h` / `7d`: 5시간 한도와 일주일 한도의 사용한 비율, 초기화까지 남은 시간
+- `Ctx`: 사용 중인 컨텍스트. `CL`은 현재 세션, `GM`은 가장 최근 Antigravity 대화
+- 80%부터 숫자가 경고색으로 바뀌고, 한도 기간마다 한 번 알림이 뜹니다
+- `12m old`: 마지막 Gemini 조회에 실패해 12분 전 값을 보여주는 중
+- 창이 좁으면 세부 정보, 막대 순서로 숨깁니다. 데스크톱 앱에서는 막대가 매끄럽게 그려집니다
+
+`agy`가 설치되어 있지 않으면 Claude 줄만 표시합니다.
+
+## 설치
+
+Claude Code 터미널 세션에서:
+
+```
+/plugin install usage-band --marketplace 9changwan-sudo/usage-band
+```
+
+셸에서:
+
+```
+claude plugin install usage-band --marketplace 9changwan-sudo/usage-band
+```
+
+데스크톱 앱에서는 입력창 옆 + > Plugins > Add marketplace에 `9changwan-sudo/usage-band`를 넣고
+Add plugin을 누릅니다.
+
+## 사용
+
+Claude 값은 응답이 올 때마다, Gemini 값은 5분마다 저절로 갱신됩니다.
+`/usage-refresh`를 입력하면 바로 갱신합니다. 열려 있는 세션끼리는 Gemini 조회 결과를 함께 씁니다.
+
+## 설정 (선택)
+
+`geminiContextWindow`: `GM`의 `Ctx`를 계산할 기준 토큰 수(기본값 1048576).
+Claude Code의 `/config`에 있습니다.
+
+## 읽고 실행하는 것
+
+- `agy -p /usage`(Antigravity의 사용량 조회)를 실행합니다. 모델을 부르지 않아 한도를 쓰지 않습니다.
+- `~/.gemini/antigravity-cli/brain`에서 가장 최근 Antigravity 대화 기록의 마지막 1MiB를 읽고,
+  토큰 수만 남깁니다.
+- 마지막 Gemini 조회 결과(비율과 시각)를 Claude Code의 모드용 저장소에 보관합니다.
+- 이 모드가 직접 외부로 보내는 것은 없습니다.
+
+## 한계
+
+- Windows에서 사용했습니다. macOS와 Linux 경로는 테스트로만 확인했습니다.
+- `agy`가 컨텍스트 크기를 알려주지 않아, `GM`의 `Ctx`는 위 설정값이 맞는 만큼만 정확합니다.
+- Anthropic이나 Google이 만들거나 보증하는 도구가 아닙니다.
+
+## 테스트
+
+```
+claude plugin test .
+```
+
+## 라이선스
+
+[MIT](LICENSE)

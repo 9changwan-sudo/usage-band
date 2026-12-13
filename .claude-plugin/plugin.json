@@ -1,0 +1,19 @@
+{
+  "name": "usage-band",
+  "version": "0.8.0",
+  "description": "Shows Claude and Gemini (Antigravity CLI) usage limits with each AI's context in a row above the prompt",
+  "types": "./types/index.d.ts",
+  "license": "MIT",
+  "author": {
+    "name": "9changwan-sudo"
+  },
+  "userConfig": {
+    "geminiContextWindow": {
+      "type": "number",
+      "title": "Gemini context window (tokens)",
+      "description": "The size GM Ctx is measured against. agy does not report its own; the default is the Gemini API input window.",
+      "default": 1048576,
+      "min": 1000
+    }
+  }
+}
