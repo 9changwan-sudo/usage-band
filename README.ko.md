@@ -48,7 +48,7 @@ Claude 값은 응답이 올 때마다, Gemini 값은 5분마다 저절로 갱신
 `geminiContextWindow`: `GM`의 `Ctx`를 계산할 기준 토큰 수(기본값 1048576).
 Claude Code의 `/config`에 있습니다.
 
-`gbridgeUrl`, `gbridgeKey`: Claude 한도를 G-Bridge `usage-ingest` 함수로 보내 휴대폰 대시보드에
+`gbridgeUrl`, `gbridgeKey`: Claude·Gemini 한도를 G-Bridge `usage-ingest` 함수로 보내 휴대폰 대시보드에
 보입니다. `gbridgeUrl`은 `https://<project-ref>.supabase.co/functions/v1/usage-ingest`입니다.
 비어 있으면(기본값) 보내지 않습니다. `gbridgeKey`는 그 함수의 `USAGE_INGEST_KEY`이고,
 Claude Code가 보안 저장소에 둡니다. 키를 명령줄에 두지 않고 넣는 방법:
@@ -63,7 +63,7 @@ Claude Code가 보안 저장소에 둡니다. 키를 명령줄에 두지 않고 
 - `~/.gemini/antigravity-cli/brain`에서 가장 최근 Antigravity 대화 기록의 마지막 1MiB를 읽고,
   토큰 수만 남깁니다.
 - 마지막 Gemini 조회 결과(비율과 시각)를 Claude Code의 모드용 저장소에 보관합니다.
-- `gbridgeUrl`을 설정하지 않으면 외부로 보내는 것은 없습니다. 설정하면 Claude 한도 숫자
+- `gbridgeUrl`을 설정하지 않으면 외부로 보내는 것은 없습니다. 설정하면 Claude·Gemini 한도 숫자
   (창마다 사용률과 초기화 시각)만 그 주소로 보냅니다. 토큰과 대화 내용은 보내지 않습니다.
 
 ## 한계

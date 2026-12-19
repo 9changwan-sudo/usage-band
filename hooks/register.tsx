@@ -3,7 +3,7 @@ import type { EngineInterface as Engine, Register } from 'claude-code'
 
 import type { ClaudeLimit, ContextFill, WarnedLimit } from '../types'
 import { WARN_PERCENT_USED, claudeLabel, drawBand } from './band'
-import { type GBridge, createGBridge, pushToGBridge } from './gbridge'
+import { type GBridge, createGBridge, pushGeminiToGBridge, pushToGBridge } from './gbridge'
 import { findGeminiContext, getGeminiReport } from './gemini'
 import { isPast, wasWarned } from './usage'
 
@@ -48,6 +48,8 @@ async function warnIfHigh($: Engine): Promise<void> {
 
 // Set in register from the options: an empty gbridgeUrl sends nothing.
 let gbridge: GBridge = createGBridge('', '')
+// Gemini has its own sender: its value and once-a-minute limit do not hold up Claude's.
+let gbridgeGemini: GBridge = createGBridge('', '')
 
 async function setClaude($: Engine, limits: readonly ClaudeLimit[]): Promise<void> {
   const copy = limits.map(l => ({ kind: l.kind, percentUsed: l.percentUsed, resetsAt: l.resetsAt }))
@@ -83,6 +85,10 @@ async function checkGemini($: Engine, maxAgeMs: number): Promise<void> {
   const newest = await findGeminiContext($)
   await update($, gemini, () => ({ ...report, context: newest }))
   await warnIfHigh($)
+  // The last good reading only: a failed check keeps its old buckets and checkedAt, so nothing new goes.
+  if (!report.isMissing && report.buckets.length > 0) {
+    void pushGeminiToGBridge($, gbridgeGemini, report.buckets, report.checkedAt).catch(() => undefined)
+  }
 }
 
 let queue: Promise<void> = Promise.resolve()
@@ -106,7 +112,10 @@ function startTimer($: Engine): void {
 
 export const register: Register = (on, options) => {
   const geminiWindow = Number(options.geminiContextWindow)
-  gbridge = createGBridge(String(options.gbridgeUrl ?? '').trim(), String(options.gbridgeKey ?? '').trim())
+  const gbridgeUrl = String(options.gbridgeUrl ?? '').trim()
+  const gbridgeKey = String(options.gbridgeKey ?? '').trim()
+  gbridge = createGBridge(gbridgeUrl, gbridgeKey)
+  gbridgeGemini = createGBridge(gbridgeUrl, gbridgeKey)
 
   on('session.start', async ($, e, next) => {
     const started = await next(e)

@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { gbridgeSignature, toGBridgeLimits } from '../hooks/gbridge'
+import { gbridgeSignature, geminiWindow, toGBridgeGemini, toGBridgeLimits } from '../hooks/gbridge'
 
 const NOW = Date.parse('2026-12-20T09:00:00Z')
 const MINUTE = 60_000
@@ -156,4 +156,80 @@ test('limits are kept to what usage-ingest accepts', () => {
   ])
   expect(gbridgeSignature(toGBridgeLimits([{ kind: 'x', percentUsed: 9.6 }])))
     .toBe(gbridgeSignature(toGBridgeLimits([{ kind: 'x', percentUsed: 10.4 }])))
+})
+
+// agy's usage report: the default Gemini group and the Argon group (the Claude/GPT group is skipped).
+const AGY = (fiveHourLeft: number) => JSON.stringify({
+  status: 'SUCCESS',
+  command: { name: 'usage', data: { groups: [
+    { name: 'Gemini Models', buckets: [
+      { window: '5h', remaining_fraction: fiveHourLeft, reset_time: iso(3 * HOUR) },
+      { window: 'weekly', remaining_fraction: 0.6, reset_time: iso(48 * HOUR) },
+    ] },
+    { name: 'Claude and GPT models', buckets: [{ window: 'weekly', remaining_fraction: 1 }] },
+    { name: 'Gemini 4 Argon', buckets: [{ window: 'weekly', remaining_fraction: 0.9 }] },
+  ] } },
+})
+
+const withAgy = (on: any, stdout: () => string) => {
+  on('process.run', () => ({
+    value: { exitCode: 0, stdout: stdout(), stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
+  }))
+}
+
+test('Gemini labels become usage-ingest windows', () => {
+  expect(geminiWindow('5h')).toBe('five_hour')
+  expect(geminiWindow('7d')).toBe('seven_day')
+  expect(geminiWindow('Ar 5h')).toBe('argon_five_hour')
+  expect(geminiWindow('Ar 7d')).toBe('argon_seven_day')
+  expect(geminiWindow('1d')).toBe(undefined)
+})
+
+test('Gemini remaining is sent as used, kept to 0-100', () => {
+  expect(toGBridgeGemini([
+    { label: '5h', remainingPercent: 15, resetsAt: iso(HOUR) },
+    { label: 'Ar 7d', remainingPercent: 120 },
+    { label: 'odd', remainingPercent: 50 },
+  ])).toEqual([
+    { source: 'gemini', window: 'five_hour', percentUsed: 85, resetsAt: iso(HOUR) },
+    { source: 'gemini', window: 'argon_seven_day', percentUsed: 0 },
+  ])
+})
+
+test('the Gemini reading is sent apart from Claude, dated when agy measured it', SET, async ($, on) => {
+  const { clock, sent } = world(on)
+  withAgy(on, () => AGY(0.15))
+  await start($, clock)
+  const gem = sent.map(s => JSON.parse(s.init.body)).filter(b => b.limits[0]?.source === 'gemini')
+  expect(gem.length).toBe(1)
+  expect(gem[0].reportedAt).toBe(iso(0))
+  expect(gem[0].limits).toEqual([
+    { source: 'gemini', window: 'five_hour', percentUsed: 85, resetsAt: iso(3 * HOUR) },
+    { source: 'gemini', window: 'seven_day', percentUsed: 40, resetsAt: iso(48 * HOUR) },
+    { source: 'gemini', window: 'argon_seven_day', percentUsed: 10 },
+  ])
+  expect(sent[0].init.headers['x-ingest-key']).toBe('test-key')
+})
+
+test('an unchanged Gemini reading is not sent again; a changed one is', SET, async ($, on) => {
+  const { clock, sent } = world(on)
+  let left = 0.15
+  withAgy(on, () => AGY(left))
+  await start($, clock)
+  const gemCount = () => sent.filter(s => JSON.parse(s.init.body).limits[0]?.source === 'gemini').length
+  expect(gemCount()).toBe(1)
+  await clock.advance(6 * MINUTE)
+  await clock.settle()
+  expect(gemCount()).toBe(1)
+  left = 0.1
+  await clock.advance(6 * MINUTE)
+  await clock.settle()
+  expect(gemCount()).toBe(2)
+})
+
+test('no agy installed sends no Gemini value', SET, async ($, on) => {
+  const { clock, sent } = world(on)
+  on('process.run', () => { throw new Error('failed to start: ENOENT') })
+  await start($, clock)
+  expect(sent.filter(s => JSON.parse(s.init.body).limits[0]?.source === 'gemini').length).toBe(0)
 })

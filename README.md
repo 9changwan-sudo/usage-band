@@ -49,7 +49,7 @@ The rows update by themselves: Claude's with each response, Gemini's every 5 min
 `geminiContextWindow`: the size in tokens that `GM` `Ctx` is measured against (default 1048576).
 It is in Claude Code's `/config`.
 
-`gbridgeUrl`, `gbridgeKey`: send the Claude limits to a G-Bridge `usage-ingest` function, for a
+`gbridgeUrl`, `gbridgeKey`: send the Claude and Gemini limits to a G-Bridge `usage-ingest` function, for a
 phone dashboard. `gbridgeUrl` is `https://<project-ref>.supabase.co/functions/v1/usage-ingest`;
 empty (the default) sends nothing. `gbridgeKey` is that function's `USAGE_INGEST_KEY`; Claude Code
 keeps it in secure storage. Set both without putting the key on a command line:
@@ -64,8 +64,8 @@ A failed send leaves the rows as they are and shows one toast.
 - Reads the last 1 MiB of your newest Antigravity transcript under
   `~/.gemini/antigravity-cli/brain`, and keeps only its token count.
 - Keeps the last Gemini report (percentages and times) in Claude Code's storage for mods.
-- Sends nothing unless you set `gbridgeUrl`. Then it sends only the Claude limit numbers
-  (percent used and reset time of each window) to that address. No tokens, no conversation.
+- Sends nothing unless you set `gbridgeUrl`. Then it sends only the Claude and Gemini limit
+  numbers (percent used and reset time of each window) to that address. No tokens, no conversation.
 
 ## Limits
 
