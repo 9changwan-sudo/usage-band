@@ -1,6 +1,6 @@
 {
   "name": "usage-band",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "Shows Claude and Gemini (Antigravity CLI) usage limits with each AI's context in a row above the prompt",
   "types": "./types/index.d.ts",
   "license": "MIT",
@@ -14,6 +14,19 @@
       "description": "The size GM Ctx is measured against. agy does not report its own; the default is the Gemini API input window.",
       "default": 1048576,
       "min": 1000
+    },
+    "gbridgeUrl": {
+      "type": "string",
+      "title": "G-Bridge usage-ingest URL",
+      "description": "Optional. https://<project-ref>.supabase.co/functions/v1/usage-ingest. When set, Claude limit numbers (percent used, reset time) are sent there. Empty: nothing is sent.",
+      "default": ""
+    },
+    "gbridgeKey": {
+      "type": "string",
+      "title": "G-Bridge ingest key",
+      "description": "The USAGE_INGEST_KEY of the usage-ingest function. Kept in secure storage.",
+      "default": "",
+      "sensitive": true
     }
   }
 }

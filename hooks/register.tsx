@@ -3,6 +3,7 @@ import type { EngineInterface as Engine, Register } from 'claude-code'
 
 import type { ClaudeLimit, ContextFill, WarnedLimit } from '../types'
 import { WARN_PERCENT_USED, claudeLabel, drawBand } from './band'
+import { type GBridge, createGBridge, pushToGBridge } from './gbridge'
 import { findGeminiContext, getGeminiReport } from './gemini'
 import { isPast, wasWarned } from './usage'
 
@@ -45,10 +46,15 @@ async function warnIfHigh($: Engine): Promise<void> {
   }
 }
 
+// Set in register from the options: an empty gbridgeUrl sends nothing.
+let gbridge: GBridge = createGBridge('', '')
+
 async function setClaude($: Engine, limits: readonly ClaudeLimit[]): Promise<void> {
   const copy = limits.map(l => ({ kind: l.kind, percentUsed: l.percentUsed, resetsAt: l.resetsAt }))
   await update($, claude, () => copy)
   await warnIfHigh($)
+  // Not awaited: a slow or failed send never holds up the row.
+  void pushToGBridge($, gbridge, copy).catch(() => undefined)
 }
 
 async function setContext($: Engine, c: ContextFill): Promise<void> {
@@ -100,6 +106,7 @@ function startTimer($: Engine): void {
 
 export const register: Register = (on, options) => {
   const geminiWindow = Number(options.geminiContextWindow)
+  gbridge = createGBridge(String(options.gbridgeUrl ?? '').trim(), String(options.gbridgeKey ?? '').trim())
 
   on('session.start', async ($, e, next) => {
     const started = await next(e)
