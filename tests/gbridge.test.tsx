@@ -23,7 +23,7 @@ const fiveHour = (percentUsed: number, resetsIn = 2 * HOUR) =>
 
 // The engine beneath the mod: a clock, no agy, no Claude reading at start, and every fetch kept.
 // Status 0: the fetch is refused, as when the network is down.
-const world = (on: any, status = 200) => {
+const world = (on: any, status = 200, rateLimits: () => unknown[] = () => []) => {
   const clock = mock.clock(on, { now: NOW })
   mock.env(on, { USERPROFILE: 'C:\\Users\\me', LOCALAPPDATA: 'C:\\L' })
   mock.store(on, {})
@@ -31,7 +31,7 @@ const world = (on: any, status = 200) => {
   const toasts: string[] = []
   on('command.register', () => ({ value: { command: 'usage-refresh' } }))
   on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
-  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000 }, rateLimits: [] } }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000 }, rateLimits: rateLimits() } }))
   on('session.measure', (_: unknown, e: any) => ({ changed: e.changed }))
   on('fs.exists', () => ({ value: false }))
   on('fs.list', () => ({ value: [] }))
@@ -79,6 +79,31 @@ test('the same value, to the whole percent, is not sent again', SET, async ($, o
   expect(sent.length).toBe(1)
   await measure($, clock, fiveHour(73))
   expect(sent.length).toBe(2)
+})
+
+test('Claude is read again every five minutes with no conversation, and a change is sent', SET, async ($, on) => {
+  // Use in the phone app moves the server's numbers while this session is idle.
+  let used = 10
+  const { clock, sent } = world(on, 200, () => fiveHour(used))
+  await start($, clock)
+  expect(sent.length).toBe(1)
+  used = 30
+  await clock.advance(4 * MINUTE)
+  expect(sent.length).toBe(1)
+  await clock.advance(MINUTE)
+  expect(sent.length).toBe(2)
+  expect(JSON.parse(sent[1].init.body).limits[0].percentUsed).toBe(30)
+})
+
+test('an unchanged value is sent again after five minutes, dated now', SET, async ($, on) => {
+  const { clock, sent } = world(on, 200, () => fiveHour(40))
+  await start($, clock)
+  expect(sent.length).toBe(1)
+  await clock.advance(4 * MINUTE)
+  expect(sent.length).toBe(1)
+  await clock.advance(MINUTE)
+  expect(sent.length).toBe(2)
+  expect(JSON.parse(sent[1].init.body).reportedAt).toBe(iso(5 * MINUTE))
 })
 
 test('sends at most once a minute, and then only the newest value', SET, async ($, on) => {
@@ -211,20 +236,25 @@ test('the Gemini reading is sent apart from Claude, dated when agy measured it',
   expect(sent[0].init.headers['x-ingest-key']).toBe('test-key')
 })
 
-test('an unchanged Gemini reading is not sent again; a changed one is', SET, async ($, on) => {
+test('an unchanged Gemini reading goes again only after five minutes; a changed one goes', SET, async ($, on) => {
   const { clock, sent } = world(on)
   let left = 0.15
   withAgy(on, () => AGY(left))
   await start($, clock)
-  const gemCount = () => sent.filter(s => JSON.parse(s.init.body).limits[0]?.source === 'gemini').length
-  expect(gemCount()).toBe(1)
-  await clock.advance(6 * MINUTE)
+  const gem = () => sent.filter(s => JSON.parse(s.init.body).limits[0]?.source === 'gemini')
+  expect(gem().length).toBe(1)
+  await clock.advance(4 * MINUTE)
   await clock.settle()
-  expect(gemCount()).toBe(1)
+  expect(gem().length).toBe(1)
+  // the five-minute check finds the same numbers: sent again so the phone sees them as current
+  await clock.advance(2 * MINUTE)
+  await clock.settle()
+  expect(gem().length).toBe(2)
   left = 0.1
-  await clock.advance(6 * MINUTE)
+  await clock.advance(5 * MINUTE)
   await clock.settle()
-  expect(gemCount()).toBe(2)
+  expect(gem().length).toBe(3)
+  expect(JSON.parse(gem()[2].init.body).limits[0].percentUsed).not.toBe(JSON.parse(gem()[1].init.body).limits[0].percentUsed)
 })
 
 test('no agy installed sends no Gemini value', SET, async ($, on) => {

@@ -41,7 +41,9 @@ In the desktop app: + next to the prompt box > Plugins > Add marketplace, enter
 
 ## Use
 
-The rows update by themselves: Claude's with each response, Gemini's every 5 minutes.
+The rows update by themselves: Claude's with each response and every 5 minutes while a session is open
+(so use in the phone app or claude.ai shows up), Gemini's every 5 minutes. With `gbridgeUrl` set, an
+unchanged value is sent again every 5 minutes so the phone can tell it is current.
 `/usage-refresh` updates both now. Open sessions share one Gemini check.
 
 ## Settings (optional)

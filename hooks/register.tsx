@@ -100,13 +100,30 @@ function refreshGemini($: Engine, maxAgeMs = CHECK_EVERY_MS): Promise<void> {
 }
 
 let timer: { cancel: () => void } | undefined
+let ticks = 0
+let readingClaude: Promise<void> | undefined
+
+/**
+ * Reads Claude's limits without a conversation, so use elsewhere (the phone app, claude.ai)
+ * shows up within five minutes. One reading at a time.
+ */
+function pollClaude($: Engine): Promise<void> {
+  readingClaude ??= readClaude($).finally(() => {
+    readingClaude = undefined
+  })
+  return readingClaude
+}
 
 // Each minute moves the countdowns and looks for a newer report, which is mostly another session's.
+// Every fifth minute Claude's limits are read again too.
 function startTimer($: Engine): void {
   timer?.cancel()
+  ticks = 0
   timer = $.clock.every(MINUTE_MS, () => {
     void update($, minute, n => n + 1)
     void refreshGemini($)
+    ticks += 1
+    if (ticks % (CHECK_EVERY_MS / MINUTE_MS) === 0) void pollClaude($)
   })
 }
 

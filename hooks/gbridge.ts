@@ -4,6 +4,8 @@ import type { ClaudeLimit, GeminiBucket } from '../types'
 
 /** At most one send in this time. A value that comes sooner waits, and only the newest goes. */
 export const SEND_EVERY_MS = 60_000
+/** An unchanged value is sent again after this, so the phone sees it is still current. */
+export const RESEND_SAME_MS = 5 * 60_000
 const TIMEOUT_MS = 15_000
 // What usage-ingest accepts.
 const MAX_LIMITS = 10
@@ -64,6 +66,8 @@ export type GBridge = {
   url: string
   key: string
   lastSent?: string
+  /** When lastSent went out. */
+  lastSentAt: number
   lastTryAt: number
   pending?: GBridgeLimit[]
   /** When the pending value was measured; the send time when not given. */
@@ -74,7 +78,7 @@ export type GBridge = {
 }
 
 export function createGBridge(url: string, key: string): GBridge {
-  return { url, key, lastTryAt: -Infinity, hasWarned: false }
+  return { url, key, lastSentAt: -Infinity, lastTryAt: -Infinity, hasWarned: false }
 }
 
 function failGBridge($: Engine, g: GBridge, reason: string): void {
@@ -83,7 +87,7 @@ function failGBridge($: Engine, g: GBridge, reason: string): void {
   $.ui.toast(`G-Bridge 전송 실패: ${reason}`)
 }
 
-async function sendGBridge($: Engine, g: GBridge, limits: GBridgeLimit[], signature: string, reportedAt: number): Promise<void> {
+async function sendGBridge($: Engine, g: GBridge, limits: GBridgeLimit[], signature: string, reportedAt: number, now: number): Promise<void> {
   if (!g.key) return failGBridge($, g, 'gbridgeKey 없음')
   try {
     const res = await $.http.fetch(g.url, {
@@ -94,6 +98,7 @@ async function sendGBridge($: Engine, g: GBridge, limits: GBridgeLimit[], signat
     })
     if (!res.ok) return failGBridge($, g, String(res.status))
     g.lastSent = signature
+    g.lastSentAt = now
     g.hasWarned = false
   } catch {
     failGBridge($, g, '연결 안 됨')
@@ -103,11 +108,12 @@ async function sendGBridge($: Engine, g: GBridge, limits: GBridgeLimit[], signat
 async function flushGBridge($: Engine, g: GBridge): Promise<void> {
   if (!g.pending || g.sending) return
   const signature = gbridgeSignature(g.pending)
-  if (signature === g.lastSent) {
+  const now = await $.clock.now()
+  // The same value again goes only once it is old on the phone's side.
+  if (signature === g.lastSent && now - g.lastSentAt < RESEND_SAME_MS) {
     g.pending = undefined
     return
   }
-  const now = await $.clock.now()
   // Another call may have sent or queued while this one read the clock.
   if (!g.pending || g.sending || gbridgeSignature(g.pending) !== signature) return flushGBridge($, g)
   const wait = g.lastTryAt + SEND_EVERY_MS - now
@@ -124,7 +130,7 @@ async function flushGBridge($: Engine, g: GBridge): Promise<void> {
   g.pending = undefined
   g.pendingAt = undefined
   g.lastTryAt = now
-  g.sending = sendGBridge($, g, limits, signature, reportedAt).finally(() => {
+  g.sending = sendGBridge($, g, limits, signature, reportedAt, now).finally(() => {
     g.sending = undefined
   })
   await g.sending
@@ -134,7 +140,8 @@ async function flushGBridge($: Engine, g: GBridge): Promise<void> {
 /**
  * Sends Claude limits to the G-Bridge usage-ingest function: numbers only, never tokens or text.
  * The key goes in a request header through the engine's fetch, never on a command line.
- * Sends only a changed value, at most once a minute (the newest waits). A failed send changes
+ * Sends a changed value at most once a minute (the newest waits); an unchanged one again after
+ * five minutes, so the phone can tell it is current. A failed send changes
  * nothing on screen; it shows one toast until a send works again.
  */
 export async function pushToGBridge($: Engine, g: GBridge, limits: readonly ClaudeLimit[]): Promise<void> {
