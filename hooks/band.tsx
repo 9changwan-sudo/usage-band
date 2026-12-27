@@ -1,18 +1,18 @@
 import type { ElementTable, RenderChildren } from 'claude-code'
 
-import type { ClaudeLimit, ContextFill, GeminiStatus } from '../types'
+import type { ClaudeLimit, CodexStatus, ContextFill, GeminiStatus } from '../types'
 import { isPast, spanText, tokensText, untilText } from './usage'
 
 export const WARN_PERCENT_USED = 80
 
-const COLORS = { claude: '#D97757', gemini: '#4C8DF6', warning: '#E8A33D', track: '#8080804D' }
+const COLORS = { codex: '#10A37F', claude: '#D97757', gemini: '#4C8DF6', warning: '#E8A33D', track: '#8080804D' }
 const BAR_WIDTH = 32
 const BAR_HEIGHT = 6
 const TEXT_BAR_CELLS = 5
 const NAME_COLS = 3
 
 /**
- * Fixed grids so both rows line up: name, 5h, 7d, Ctx, then any extra limit last, so a narrow
+ * Fixed grids so all rows line up: name, 5h, 7d, Ctx, then any extra limit last, so a narrow
  * window cuts the extra before the context. Widths are in text columns, each fitting its longest
  * content ("7d ■■■■■ 100% · 59m"). The first layout whose `min` fits is used.
  */
@@ -32,6 +32,7 @@ export type BandInput = {
   now: number
   limits: readonly ClaudeLimit[]
   context: ContextFill | null
+  codex?: CodexStatus | null
   gemini: GeminiStatus | null
   /** Antigravity reports no context window, so its fill is measured against this setting. */
   geminiWindow: number
@@ -62,7 +63,7 @@ function textBar(used: number): string {
   return '■'.repeat(filled) + '□'.repeat(TEXT_BAR_CELLS - filled)
 }
 
-export function drawBand({ Box, Text, Svg, columns, now, limits, context, gemini, geminiWindow }: BandInput) {
+export function drawBand({ Box, Text, Svg, columns, now, limits, context, codex, gemini, geminiWindow }: BandInput) {
   const small = { size: 'caption', wrap: 'truncate' } as const
   const layout = LAYOUTS.find(each => columns >= each.min) ?? LAYOUTS[0]
   const dim = (text: string) => <Text {...small} dimColor>{text}</Text>
@@ -181,6 +182,13 @@ export function drawBand({ Box, Text, Svg, columns, now, limits, context, gemini
             context: geminiContext(),
             note: gemini?.error && gemini.buckets.length > 0 ? `${spanText(now - gemini.checkedAt)} old` : undefined,
           })}
+      {codex ? row({
+        name: 'CX',
+        color: COLORS.codex,
+        limits: codex.limits,
+        message: dim('no limits'),
+        context: codex.context ? contextFill('CX', COLORS.codex, codex.context) : [dim('--')],
+      }) : null}
     </Box>
   )
 }

@@ -2,8 +2,7 @@
 
 [한국어](README.ko.md)
 
-A Claude Code mod that shows how much of your Claude and Gemini (Antigravity CLI, `agy`)
-limits is used, in two rows above the prompt.
+Shows Claude, Gemini (Antigravity CLI) and Codex usage above the Claude Code prompt.
 
 ![Two rows above the prompt: 5-hour and weekly limits and context, for Claude and Gemini](assets/screenshot.png)
 
@@ -12,6 +11,7 @@ In a terminal:
 ```
 CL  5h ■□□□□ 23% · 2h   7d ■■□□□ 46% · 2d   Ctx □□□□□ 9% · 93K/1M
 GM  5h □□□□□ 1% · 5h    7d ■■■■□ 84% · 13h  Ctx ■□□□□ 12% · 125K/1M
+CX  5h ■■□□□ 42% · 1h   7d ■□□□□ 21% · 2d   Ctx ■□□□□ 25% · 50K/200K
 ```
 
 - `5h` / `7d`: share of the 5-hour and weekly limit used, and the time until it resets
@@ -20,7 +20,7 @@ GM  5h □□□□□ 1% · 5h    7d ■■■■□ 84% · 13h  Ctx ■□□�
 - `12m old`: the last Gemini check failed, and these are the numbers from 12 minutes ago
 - A narrow prompt drops the details first, then the bars. The desktop app draws smooth bars
 
-Without `agy` installed, only the Claude row is shown.
+GM is hidden without `agy`. CX checks recent session logs in `~/.codex/sessions` or `$CODEX_HOME/sessions` at startup, every minute and on `/usage-refresh`. The row is hidden without readable usage data. Limits reflect the last recorded snapshot and Ctx uses the last response’s total tokens. Codex data stays local.
 
 ## Install
 

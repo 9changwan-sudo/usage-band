@@ -28,8 +28,9 @@ const AGY_USAGE = JSON.stringify({
   },
 })
 
-const BRAIN = 'C:\\Users\\me\\.gemini\\antigravity-cli\\brain'
-const LOGS = '\\.system_generated\\logs\\transcript.jsonl'
+const BRAIN = '/Users/me/.gemini/antigravity-cli/brain'
+const LOGS = '/.system_generated/logs/transcript.jsonl'
+const plain = (path: string) => path.replace(/^[A-Z]:/, '').replaceAll('\\', '/')
 
 // A tail read starts mid-line; the newest response carries the input side.
 const TRANSCRIPT_TAIL = [
@@ -56,7 +57,7 @@ test('each AI row ends in its context column, lined up with the limits', async (
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   mock.clock(on, { now: NOW })
   on('env.get', (_, e) => ({
-    value: e.name === 'USERPROFILE' ? 'C:\\Users\\me' : 'C:\\Users\\me\\AppData\\Local',
+    value: e.name === 'HOME' ? '/Users/me' : e.name === 'LOCALAPPDATA' ? 'C:\\Users\\me\\AppData\\Local' : undefined,
   }))
   on('session.usage', () => ({
     value: {
@@ -69,7 +70,8 @@ test('each AI row ends in its context column, lined up with the limits', async (
     },
   }))
   on('fs.list', (_, e) => {
-    expect(e.path).toBe(BRAIN)
+    if (e.path.endsWith('sessions')) return { value: [] }
+    expect(plain(e.path)).toBe(BRAIN)
     return {
       value: [
         { name: 'old', kind: 'dir', size: 0, mtimeMs: 0, isLink: false },
@@ -80,13 +82,13 @@ test('each AI row ends in its context column, lined up with the limits', async (
   })
   on('fs.stat', (_, e) => ({
     value:
-      e.path === `${BRAIN}\\new${LOGS}`
+      plain(e.path) === `${BRAIN}/new${LOGS}`
         ? { kind: 'file', size: 400_000, mtimeMs: 2, isLink: false }
         : { kind: 'file', size: 10, mtimeMs: 1, isLink: false },
   }))
   on('fs.read', (_, e) => {
     // Only the newest conversation's transcript is read (its tail, where the engine supports ranges).
-    expect(e.path).toBe(`${BRAIN}\\new${LOGS}`)
+    expect(plain(e.path)).toBe(`${BRAIN}/new${LOGS}`)
     return { value: TRANSCRIPT_TAIL }
   })
   on('fs.exists', () => ({ value: true }))

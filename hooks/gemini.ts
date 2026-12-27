@@ -9,7 +9,7 @@ const STORE_KEY = 'gemini-report-1'
 
 type Home = { path: string; separator: string }
 
-async function findHome($: Engine): Promise<Home | undefined> {
+export async function findHome($: Engine): Promise<Home | undefined> {
   const windows = await $.env.get('USERPROFILE')
   if (windows) return { path: windows, separator: '\\' }
   const unix = await $.env.get('HOME')
