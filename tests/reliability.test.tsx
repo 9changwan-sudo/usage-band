@@ -153,8 +153,9 @@ test('macOS and Linux paths are used where there is no USERPROFILE', async ($, o
 })
 
 test('only the end of a large transcript is read', async ($, on) => {
-  const path = 'C:\\Users\\me\\.gemini\\antigravity-cli\\brain\\a\\.system_generated\\logs\\transcript.jsonl'
+  const path = '/home/me/.gemini/antigravity-cli/brain/a/.system_generated/logs/transcript.jsonl'
   const { clock, reads } = world(on, {
+    env: { HOME: '/home/me' },
     files: { [path]: { size: 9 * 1024 * 1024, text: 'cut\n{"input_tokens":104858}' } },
   })
   await start($, clock)
@@ -285,8 +286,8 @@ test('a failing check is not tried again each minute', async ($, on) => {
 })
 
 test('the context window setting scales the Gemini fill', { options: { geminiContextWindow: 200_000 } }, async ($, on) => {
-  const path = 'C:\\Users\\me\\.gemini\\antigravity-cli\\brain\\a\\.system_generated\\logs\\transcript.jsonl'
-  const { clock } = world(on, { files: { [path]: { size: 20, text: '{"input_tokens":50000}' } } })
+  const path = '/home/me/.gemini/antigravity-cli/brain/a/.system_generated/logs/transcript.jsonl'
+  const { clock } = world(on, { env: { HOME: '/home/me' }, files: { [path]: { size: 20, text: '{"input_tokens":50000}' } } })
   await start($, clock)
   expect(await texts($)).toContain('25% · 50K/200K')
 })
@@ -298,4 +299,46 @@ test('every surface draws both rows', async ($, on) => {
     const shown = await texts($, 120, surface)
     expect([surface, shown.includes('CL'), shown.includes('GM')]).toEqual([surface, true, true])
   }
+})
+
+function codexFiles() {
+  const path = '/home/me/.codex/sessions/2026/11/15/rollout-test.jsonl'
+  const text = JSON.stringify({
+    type: 'event_msg',
+    payload: {
+      type: 'token_count',
+      info: { last_token_usage: { total_tokens: 50000 }, model_context_window: 200000 },
+      rate_limits: {
+        limit_id: 'codex',
+        primary: { window_minutes: 300, used_percent: 86, resets_at: (NOW + HOUR) / 1000 },
+        secondary: { window_minutes: 10080, used_percent: 42, resets_at: (NOW + 48 * HOUR) / 1000 },
+      },
+    },
+  })
+  return { [path]: { size: text.length + 4, text: 'cut\n' + text } }
+}
+
+test('Claude, Gemini and Codex appear together', async ($, on) => {
+  const { clock } = world(on, { env: { HOME: '/home/me' }, files: codexFiles() })
+  await start($, clock)
+  for (const surface of ['desktop', 'terminal', 'vscode', 'mobile']) {
+    const shown = await texts($, 120, surface)
+    expect(shown.filter(t => ['CL', 'GM', 'CX'].includes(t))).toEqual(['CL', 'GM', 'CX'])
+  }
+})
+
+test('Codex shows local limits and context without agy', async ($, on) => {
+  const { clock, toasts } = world(on, {
+    env: { HOME: '/home/me' }, isInstalled: false,
+    run: () => ({ deny: 'failed to start: ENOENT: Command not found' }),
+    files: codexFiles(),
+  })
+  await start($, clock)
+  const shown = await texts($)
+  expect(shown).not.toContain('GM')
+  expect(shown).toContain('CX')
+  expect(shown).toContain('86% · 1h')
+  expect(shown).toContain('42% · 2d')
+  expect(shown).toContain('25% · 50K/200K')
+  expect(toasts).toContain('Codex 5h limit: 86% used')
 })

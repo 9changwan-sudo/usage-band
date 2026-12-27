@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-Claude와 Gemini(Antigravity CLI, `agy`)의 사용량을 Claude Code 입력창 위에 2줄로 보여주는 모드입니다.
+Claude Code 입력창 위에 Claude, Gemini(Antigravity CLI), Codex 사용량을 표시합니다.
 
 ![입력창 위의 2줄: Claude와 Gemini의 5시간·일주일 한도와 컨텍스트](assets/screenshot.png)
 
@@ -11,6 +11,7 @@ Claude와 Gemini(Antigravity CLI, `agy`)의 사용량을 Claude Code 입력창 �
 ```
 CL  5h ■□□□□ 23% · 2h   7d ■■□□□ 46% · 2d   Ctx □□□□□ 9% · 93K/1M
 GM  5h □□□□□ 1% · 5h    7d ■■■■□ 84% · 13h  Ctx ■□□□□ 12% · 125K/1M
+CX  5h ■■□□□ 42% · 1h   7d ■□□□□ 21% · 2d   Ctx ■□□□□ 25% · 50K/200K
 ```
 
 - `5h` / `7d`: 5시간 한도와 일주일 한도의 사용한 비율, 초기화까지 남은 시간
@@ -19,7 +20,7 @@ GM  5h □□□□□ 1% · 5h    7d ■■■■□ 84% · 13h  Ctx ■□□�
 - `12m old`: 마지막 Gemini 조회에 실패해 12분 전 값을 보여주는 중
 - 창이 좁으면 세부 정보, 막대 순서로 숨깁니다. 데스크톱 앱에서는 막대가 매끄럽게 그려집니다
 
-`agy`가 설치되어 있지 않으면 Claude 줄만 표시합니다.
+`agy`가 없으면 GM 행을 숨깁니다. CX는 시작할 때, 매분, `/usage-refresh` 실행 시 `~/.codex/sessions` 또는 `$CODEX_HOME/sessions`의 최근 세션 기록을 확인합니다. 읽을 수 있는 사용량이 없으면 CX 행을 숨깁니다. 한도는 마지막 기록 기준이며 Ctx는 마지막 응답의 전체 토큰 수입니다. Codex 정보는 G-Bridge로 보내지 않습니다.
 
 ## 설치
 

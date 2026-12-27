@@ -1,6 +1,11 @@
 /** One Claude rate-limit window, as the last API response reported it. */
 export type ClaudeLimit = { kind: string; percentUsed: number; resetsAt?: string }
 
+export type CodexStatus = {
+  limits: { label: string; used: number; resetsAt: string }[]
+  context?: { tokens: number; window: number }
+}
+
 /** One Gemini (Antigravity CLI) quota bucket. */
 export type GeminiBucket = { label: string; remainingPercent: number; resetsAt?: string }
 
@@ -33,6 +38,7 @@ declare module 'claude-code' {
     'usage-band': {
       claude: Shaped<ClaudeLimit[]>
       context: Shaped<ContextFill | null>
+      codex: Shaped<CodexStatus | null>
       gemini: Shaped<GeminiStatus | null>
       warned: Shaped<WarnedLimit[]>
       minute: number

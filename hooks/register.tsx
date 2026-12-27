@@ -3,6 +3,7 @@ import type { EngineInterface as Engine, Register } from 'claude-code'
 
 import type { ClaudeLimit, ContextFill, WarnedLimit } from '../types'
 import { WARN_PERCENT_USED, claudeLabel, drawBand } from './band'
+import { readCodex } from './codex'
 import { type GBridge, createGBridge, pushGeminiToGBridge, pushToGBridge } from './gbridge'
 import { findGeminiContext, getGeminiReport } from './gemini'
 import { isPast, wasWarned } from './usage'
@@ -11,6 +12,7 @@ import { isPast, wasWarned } from './usage'
 const claude = atom({ plugin: 'usage-band', key: 'claude' } as const, [], { shape: 'claude-1' })
 const context = atom({ plugin: 'usage-band', key: 'context' } as const, null, { shape: 'context-1' })
 const gemini = atom({ plugin: 'usage-band', key: 'gemini' } as const, null, { shape: 'gemini-5' })
+const codex = atom({ plugin: 'usage-band', key: 'codex' } as const, null, { shape: 'codex-1' })
 const warned = atom({ plugin: 'usage-band', key: 'warned' } as const, [], { shape: 'warned-2' })
 // Read while drawing, so the countdowns move on without a new measurement.
 const minute = atom({ plugin: 'usage-band', key: 'minute' } as const, 0)
@@ -23,6 +25,7 @@ const JUST_CHECKED_MS = 10_000
 async function warnIfHigh($: Engine): Promise<void> {
   const now = await $.clock.now()
   const limits = [
+    ...((await read($, codex))?.limits ?? []).map(l => ({ ...l, key: `Codex ${l.label}` })),
     ...(await read($, claude)).map(l => ({
       key: `Claude ${claudeLabel(l.kind)}`,
       used: l.percentUsed,
@@ -99,6 +102,12 @@ function refreshGemini($: Engine, maxAgeMs = CHECK_EVERY_MS): Promise<void> {
   return queue
 }
 
+async function refreshCodex($: Engine): Promise<void> {
+  const status = await readCodex($).catch(() => null)
+  await update($, codex, () => status)
+  if (status) await warnIfHigh($)
+}
+
 let timer: { cancel: () => void } | undefined
 let ticks = 0
 let readingClaude: Promise<void> | undefined
@@ -122,6 +131,7 @@ function startTimer($: Engine): void {
   timer = $.clock.every(MINUTE_MS, () => {
     void update($, minute, n => n + 1)
     void refreshGemini($)
+    void refreshCodex($)
     ticks += 1
     if (ticks % (CHECK_EVERY_MS / MINUTE_MS) === 0) void pollClaude($)
   })
@@ -138,11 +148,12 @@ export const register: Register = (on, options) => {
     const started = await next(e)
     await $.command.register({
       name: 'usage-refresh',
-      description: 'Refresh the Claude / Gemini usage row now',
+      description: 'Refresh the Claude / Gemini / Codex usage row now',
     })
     await readClaude($)
     startTimer($)
     void refreshGemini($)
+    void refreshCodex($)
     return started
   })
 
@@ -154,7 +165,7 @@ export const register: Register = (on, options) => {
 
   on('command.run', { command: 'usage-refresh' }, async $ => {
     await readClaude($)
-    await refreshGemini($, JUST_CHECKED_MS)
+    await Promise.all([refreshGemini($, JUST_CHECKED_MS), refreshCodex($)])
     const status = await read($, gemini)
     if (status?.error) return { text: `Gemini usage check failed: ${status.error}` }
     if (status?.isMissing) return { text: 'Claude usage refreshed. Antigravity CLI (agy) was not found.' }
@@ -175,6 +186,7 @@ export const register: Register = (on, options) => {
       now: await $.clock.now(),
       limits: await read($, claude),
       context: await read($, context),
+      codex: await read($, codex),
       gemini: await read($, gemini),
       geminiWindow,
     })
